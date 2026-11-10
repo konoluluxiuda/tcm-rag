@@ -20,6 +20,13 @@
 | 真实资料问答走查及历史回看缺口 | [走查记录](../audits/qa_real_data_walkthrough_v1/README.md) |
 | 历史字段答案刷新恢复修复 | [修复与验证](../audits/chat_history_recovery_v1/README.md) |
 
+## 第二项目交接（独立项目，尚未实现）
+
+更新：2026-11-07。以下文件暂存于本仓库供新对话读取，不扩展当前 TCM 产品范围，也不表示已选定或部署第二项目底座。
+
+- [新对话交接与启动语](SECOND_PROJECT_HANDOFF.md)：用户目标、第一项目保护边界、已核验来源、候选状态和首批任务。
+- [技术支持 Agent 工作台大纲](SECOND_PROJECT_OUTLINE.md)：受限单 Agent 循环、RAG 对照、六类后端要求、阶段交付与验收。
+
 ## 数据与检索
 
 | 内容 | 文档 |
