@@ -22,6 +22,33 @@ class ModelTests(unittest.TestCase):
         with self.assertRaises(ValueError):model.generate({'question':'不允许重复'})
         self.assertEqual(len(seen),1)
 
+    def test_prompt_demonstrates_independent_excerpts_for_uneven_source_counts(self):
+        from tcm.rag_model import request_body
+        from tcm.rag_pipeline import Draft, assemble, validate
+        from tests.test_rag_pipeline import result
+
+        prompt = request_body({'question': '逐条摘录馆藏记录', 'sources': []}, 'test')['messages'][0]['content']
+        examples = [json.loads(line.removesuffix('。')) for line in prompt.splitlines()
+                    if line.startswith('{"findings":')]
+        example = next((x for x in examples if len(x['findings']) == 3 and
+                        all(f['kind'] == 'excerpt' and len(f['supports']) == 1 for f in x['findings'])), None)
+        self.assertIsNotNone(example, 'Provide an uneven two-record example using independent excerpts')
+        self.assertEqual(sorted(f['supports'][0]['evidence_id'] for f in example['findings']), ['E1', 'E1', 'E2'])
+
+        source = result()
+        source['hits'][0]['text'] = '【贮藏】防尘罩另存。先核对清单；登记卡才可放入纸匣。未留编号的登记卡不得离馆。'
+        source['hits'][1]['text'] = '【贮藏】借阅回执放入左柜。专场借调时，回执随件登记。标签颜色另见附页。'
+        bundle = assemble(source)
+        self.assertIn('示例问句：', prompt)
+        self.assertIn(source['hits'][0]['text'], prompt)
+        self.assertIn(source['hits'][1]['text'], prompt)
+        self.assertEqual([f['supports'][0]['quote'] for f in example['findings']], [
+            '先核对清单；登记卡才可放入纸匣。', '未留编号的登记卡不得离馆。', '借阅回执放入左柜。专场借调时，回执随件登记。'])
+        self.assertEqual(validate(Draft.model_validate(example).model_dump(), bundle), example)
+        example['findings'][-1]['kind'] = 'parallel_records'
+        with self.assertRaisesRegex(ValueError, 'Independent records required'):
+            validate(example, bundle)
+
     def test_timeout_and_http_error_never_retry(self):
         for fail in ('timeout','http'):
             calls=[]
