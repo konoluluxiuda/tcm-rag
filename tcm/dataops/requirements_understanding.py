@@ -24,7 +24,7 @@ REQUIREMENTS_SYSTEM = '''你是资料需求解析器，只调用 submit_requirem
 1. objects 的 ref 是本提案内部引用（o1、o2…），mention 逐字取自问句，不翻译、不猜别名、不补代词。
 2. 每个对象需要哪些字段用 read_fields 逐对象写清楚；关系（成分/靶点/共同靶点）用 relation，字段不能塞进 read_fields。
 3. "作用"指药典功能与主治，不能被 ETCM 全量属性替代；"同时有记录/都齐全"是 filter_complete，"整理所有对象"是 keep_all，"挑前 N 条"是 top_n 且 count=N。
-4. 增加字段用 operation=append_fields 且不改对象；删除/替换对象只能 needs_input。
+4. operation 必须在 operation_context.allowed_operations 中。聊天里承接上一轮对象“再补上/再补充”资料字段，没有父表时用 operation=new、delivery.form=answer，只读本轮所问字段。仅在绑定已有父表、用户要求给该表新增列时，用 operation=append_fields、delivery.form=table，保留父表对象；删除或替换父表对象只能 needs_input。
 5. 数据集介绍（介绍两个数据库、数据概览）用 dataset 需求，objects 可为空；不需要药名。
 6. 不发明药名、来源 ID、权限或身份状态；数据不存在与工具不支持不同，前者保留缺失，后者写 unresolved。
 7. 无法完整确定对象、字段、行策略或数量时 status=needs_input，把具体可回答的问题及未满足的原要求写进 unresolved；此时 requirements 必须为空数组，不携带可执行需求。不能静默丢弃额外要求。
@@ -77,7 +77,9 @@ def _payload(question, catalog, parent, feedback, context=None):
     from tcm.dataops.capability_matrix import ETCM_ATTRIBUTES, ETCM_QUERY_ONLY, PHARMACOPOEIA_TABLE_FIELDS, PHARMACOPOEIA_QUERY_ONLY
     payload = {'question': question, 'available_fields': {
         'etcm': sorted(ETCM_ATTRIBUTES | ETCM_QUERY_ONLY),
-        'pharmacopoeia': sorted(PHARMACOPOEIA_TABLE_FIELDS | PHARMACOPOEIA_QUERY_ONLY)}}
+        'pharmacopoeia': sorted(PHARMACOPOEIA_TABLE_FIELDS | PHARMACOPOEIA_QUERY_ONLY)},
+        'operation_context': {'bound_parent_table': bool(parent),
+                              'allowed_operations': ['append_fields'] if parent else ['new']}}
     if catalog:
         payload['allowed_names'] = sorted(catalog)
     if parent and isinstance(parent.get('goal'), dict):

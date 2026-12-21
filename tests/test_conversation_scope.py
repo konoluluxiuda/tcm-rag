@@ -247,6 +247,35 @@ class FieldOnlyFeedbackHTTPTests(unittest.TestCase):
             empty=self.client.post('/chat',json={'query':body['query'],'request_key':'addition-other-owner'})
             self.assertEqual(empty.json()['assistant']['status'],'clarification_needed',empty.text)
             self.assertEqual(model.calls,5)
+            self.assertEqual([p.get('operation_context') for p in inputs[1:]], [
+                {'bound_parent_table':False,'allowed_operations':['new']},
+            ] * 4)
+
+    def test_chat_rejects_table_append_returned_for_field_followup_without_parent(self):
+        pending={'version':'requirements-v2','status':'needs_input','operation':'new',
+                 'objects':[{'ref':'o1','mention':'Alpha'}],'requirements':[],
+                 'delivery':{'form':'answer'},'unresolved':['请指定资料字段。']}
+        for form, calls in [('answer',2),('table',1)]:
+            with self.subTest(form=form):
+                self.client.cookies.clear()
+                self.client.get('/conversation')
+                bad={**pending,'status':'ready','operation':'append_fields',
+                     'requirements':[{'id':'r1','kind':'read_fields','object_refs':['o1'],
+                                      'fields':[{'namespace':'etcm','name':'family'}]}],
+                     'delivery':{'form':form,**({'row_policy':'keep_all'} if form=='table' else {})},
+                     'unresolved':[]}
+                model=RequirementsSequence(pending,bad,bad)
+                with patch.dict('os.environ',{'DATAOPS_UNDERSTANDING_POLICY':'requirements_feedback_v1',
+                        'ENABLE_DATAOPS_RESEARCH_GOAL_MODEL':'1','ENABLE_DATAOPS_RESULT_FEEDBACK':'0'}), \
+                        patch('tcm.dataops.research_model.configured_model',return_value=model):
+                    self.assertEqual(self.client.post('/chat',json={'query':'我想查Alpha的资料。',
+                        'request_key':'append-guard-intro-'+form}).json()['assistant']['status'],'clarification_needed')
+                    reply=self.client.post('/chat',json={'query':'请再补充ETCM科名。',
+                        'request_key':'append-guard-query-'+form})
+                self.assertEqual(reply.status_code,200,reply.text)
+                self.assertEqual(reply.json()['assistant']['status'],'clarification_needed')
+                self.assertNotIn('answer_steps',reply.json())
+                self.assertEqual(model.calls,1+calls)
 
     def test_field_reply_reaches_model_with_object_and_delivers_both_sources(self):
         good={'version':'requirements-v2','status':'ready','operation':'new',

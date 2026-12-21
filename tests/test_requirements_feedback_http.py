@@ -1,5 +1,6 @@
 """Real ASGI, fixture databases and deliveries; only model responses are substituted."""
 from copy import deepcopy
+import json
 from pathlib import Path
 from unittest.mock import patch
 import unittest
@@ -64,7 +65,16 @@ class FeedbackHTTPTests(unittest.TestCase):
         child = deepcopy(good)
         child['operation'] = 'append_fields'
         child['requirements'][0]['fields'] = [{'namespace': 'pharmacopoeia', 'name': '注意'}]
-        with patch('tcm.dataops.research_model.configured_model', return_value=RequirementsSequence(child, child)):
+        child_model = RequirementsSequence(child, child)
+        invoke = child_model.invoke
+        operation_contexts = []
+
+        def capture(messages):
+            operation_contexts.append(json.loads(messages[-1]['content']).get('operation_context'))
+            return invoke(messages)
+
+        child_model.invoke = capture
+        with patch('tcm.dataops.research_model.configured_model', return_value=child_model):
             appended = self.client.post('/api/dataops/research-questions', json={
                 'question': '增加注意事项，保留旧字段', 'parent_id': parent['id'],
                 'expected_revision': parent['revision'], 'request_key': 'feedback-table-2'})
@@ -74,6 +84,7 @@ class FeedbackHTTPTests(unittest.TestCase):
         self.assertEqual(set(doc['goal']['document_fields']), {'功能与主治', '注意'})
         self.assertEqual(self.client.get(url).content, original.content)
         self.assertEqual(self.client.get('/api/dataops/workspaces/' + doc['id'] + '/artifact').status_code, 200)
+        self.assertEqual(operation_contexts, [{'bound_parent_table':True,'allowed_operations':['append_fields']}] * 2)
 
     def test_semantic_disagreement_creates_no_workspace_or_final_query(self):
         good = draft()
