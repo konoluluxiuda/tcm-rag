@@ -9,6 +9,16 @@ from tests import test_requirements_feedback_http as fixtures
 
 
 class PresetParsingTests(unittest.TestCase):
+    def test_comparison_prefix_is_not_part_of_a_herb_name(self):
+        from tcm.mineru_chat import comparison_request
+        for question, names in [('对比当归和川芎的功效和注意', ['当归', '川芎']),
+                                ('比较白术和黄芪的功效与用量', ['白术', '黄芪'])]:
+            for prefix in ('', '请', '帮我', '请帮我'):
+                with self.subTest(query=prefix + question):
+                    self.assertIsNone(parse(prefix + question))
+                    self.assertEqual(comparison_request(prefix + question)['names'], names)
+        self.assertIsNotNone(parse('当归和川芎的功效和注意'))
+
     def test_documented_questions_are_fully_consumed(self):
         questions=re.findall(r'^\| (Q\d\d) \| (.*?) \|',Path('docs/PRESET_QUESTION_SCOPE.md').read_text(),re.M)
         self.assertEqual(len(questions),10)

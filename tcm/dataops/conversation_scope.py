@@ -25,6 +25,9 @@ def field_followup(question):
 
 def subject(question):
     text = question.strip().rstrip('。.!！?？')
+    # Leave explicit comparisons to the pharmacopoeia comparison parser.
+    if re.match(r'(?:请帮我|帮我|请)?(?:比较|对比)', text):
+        return None
     match = re.fullmatch(r'(?:请)?(?:我想了解|我想知道|帮我查|查一下|查看|查询|分别告诉我|分别查询|告诉我|给出|把)?(.+?)的(.+)', text)
     if not match or REFERENCE.fullmatch(text):
         return None
